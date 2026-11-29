@@ -114,9 +114,10 @@ export class Fsm<
         // Eager init: call bfsm.transition() to enter initialState now.
         // bfsm.transition() calls getOrCreateClientMeta(), which bootstraps
         // the client and calls this.transition() internally (the real init,
-        // which fires _onEnter and emits transitioning/transitioned). After
-        // that inner call completes, meta.state === initialState, so the
-        // original bfsm.transition() call hits the same-state guard and exits.
+        // which fires _onEnter and emits transitioning/transitioned). The
+        // original bfsm.transition() call then sees a newly initialized client
+        // asking for initialState and exits, even if the initial _onEnter
+        // bounced the client on to another state.
         this.bfsm.transition(this.context, config.initialState as TStateNames);
     }
 

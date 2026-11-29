@@ -265,11 +265,19 @@ export class BehavioralFsm<
             return;
         }
 
+        const isNewClient = !this.registry.has(client);
         const meta = this.getOrCreateClientMeta(client);
         // Lazy initialization ran the initial _onEnter, which may have called
         // dispose(). Without this check the outer transition would go on to
         // run the initial state's _onExit on a disposed FSM.
         if (this.disposed) {
+            return;
+        }
+        // Lazy initialization has already entered initialState and followed any
+        // bounce out of it. The same-state check below can't catch a request for
+        // initialState once a bounce has moved the client on, so without this
+        // the initial _onEnter would run a second time.
+        if (isNewClient && toState === this.initialState) {
             return;
         }
         const fromState = meta.state;
