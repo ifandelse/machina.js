@@ -703,6 +703,40 @@ describe("Fsm", () => {
                 expect(transitionedCb).not.toHaveBeenCalled();
             });
         });
+
+        describe("when the initial state's _onEnter returns a state name (bounce)", () => {
+            let bounceFsm: any,
+                setupEnter: jest.Mock,
+                runningEnter: jest.Mock,
+                runningExit: jest.Mock;
+
+            beforeEach(() => {
+                setupEnter = jest.fn(() => "running");
+                runningEnter = jest.fn();
+                runningExit = jest.fn();
+                bounceFsm = createFsm({
+                    id: "initial-bouncer",
+                    initialState: "setup",
+                    states: {
+                        setup: { _onEnter: setupEnter },
+                        running: { _onEnter: runningEnter, _onExit: runningExit },
+                    },
+                });
+            });
+
+            it("should end up in the bounce target state", () => {
+                expect(bounceFsm.currentState()).toBe("running");
+            });
+
+            it("should run the initial state's _onEnter once", () => {
+                expect(setupEnter).toHaveBeenCalledTimes(1);
+            });
+
+            it("should enter the bounce target once without leaving it", () => {
+                expect(runningEnter).toHaveBeenCalledTimes(1);
+                expect(runningExit).not.toHaveBeenCalled();
+            });
+        });
     });
 
     // =========================================================================

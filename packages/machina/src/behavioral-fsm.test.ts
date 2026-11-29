@@ -1213,6 +1213,80 @@ describe("BehavioralFsm", () => {
                 expect(client.entered).toBe("yellow");
             });
         });
+
+        describe("when the initial state's _onEnter returns a state name (bounce)", () => {
+            let client: Record<string, unknown>,
+                bounceFsm: any,
+                setupEnter: jest.Mock,
+                runningEnter: jest.Mock,
+                runningExit: jest.Mock,
+                transitionedCb: jest.Mock;
+
+            beforeEach(() => {
+                setupEnter = jest.fn(() => "running");
+                runningEnter = jest.fn();
+                runningExit = jest.fn();
+                transitionedCb = jest.fn();
+                bounceFsm = createBehavioralFsm({
+                    id: "initial-bouncer",
+                    initialState: "setup",
+                    states: {
+                        setup: { _onEnter: setupEnter },
+                        running: { _onEnter: runningEnter, _onExit: runningExit },
+                    },
+                });
+                bounceFsm.on("transitioned", transitionedCb);
+                client = {};
+            });
+
+            describe("when a client is first seen via transition() to the initial state", () => {
+                beforeEach(() => {
+                    bounceFsm.transition(client, "setup");
+                });
+
+                it("should end up in the bounce target state", () => {
+                    expect(bounceFsm.currentState(client)).toBe("running");
+                });
+
+                it("should run the initial state's _onEnter once", () => {
+                    expect(setupEnter).toHaveBeenCalledTimes(1);
+                });
+
+                it("should enter the bounce target once without leaving it", () => {
+                    expect(runningEnter).toHaveBeenCalledTimes(1);
+                    expect(runningExit).not.toHaveBeenCalled();
+                });
+
+                it("should emit transitioned for the initialization and the bounce only", () => {
+                    // init→setup, setup→running (bounce)
+                    expect(transitionedCb).toHaveBeenCalledTimes(2);
+                });
+            });
+
+            describe("when a client is first seen via reset()", () => {
+                beforeEach(() => {
+                    bounceFsm.reset(client);
+                });
+
+                it("should run the initial state's _onEnter once", () => {
+                    expect(setupEnter).toHaveBeenCalledTimes(1);
+                    expect(bounceFsm.currentState(client)).toBe("running");
+                });
+            });
+
+            describe("when an initialized client is reset", () => {
+                beforeEach(() => {
+                    bounceFsm.reset(client);
+                    bounceFsm.reset(client);
+                });
+
+                it("should enter the initial state again", () => {
+                    expect(setupEnter).toHaveBeenCalledTimes(2);
+                    expect(runningExit).toHaveBeenCalledTimes(1);
+                    expect(bounceFsm.currentState(client)).toBe("running");
+                });
+            });
+        });
     });
 });
 
@@ -1643,6 +1717,37 @@ describe("BehavioralFsm — hierarchical (Tasks 2-5)", () => {
 
             it("should reset child again on re-entry", () => {
                 expect(child.currentState(client)).toBe("off");
+            });
+        });
+
+        describe("when the child's initial state bounces and a new client enters the parent's state", () => {
+            let child: any, parent: any, client: ChildClient, bootEnter: jest.Mock;
+
+            beforeEach(() => {
+                bootEnter = jest.fn(() => "ready");
+                child = createBehavioralFsm({
+                    id: "bouncing-child",
+                    initialState: "boot",
+                    states: {
+                        boot: { _onEnter: bootEnter },
+                        ready: {},
+                    },
+                });
+                parent = createBehavioralFsm({
+                    id: "bouncing-child-parent",
+                    initialState: "idle",
+                    states: {
+                        idle: { start: "active" },
+                        active: { _child: child },
+                    },
+                });
+                client = {};
+                parent.handle(client, "start"); // idle → active (child initializes)
+            });
+
+            it("should run the child's initial _onEnter once", () => {
+                expect(bootEnter).toHaveBeenCalledTimes(1);
+                expect(child.currentState(client)).toBe("ready");
             });
         });
     });
